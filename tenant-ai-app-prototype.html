@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Loigir — Your AI Housing Manager (Prototype)</title>
+<style>
+  :root{
+    --bg:#0e1320;
+    --ink:#101828;
+    --ink-soft:#475467;
+    --ink-faint:#98a2b3;
+    --paper:#ffffff;
+    --paper-soft:#f4f6fa;
+    --brand:#2e5cff;
+    --brand-dark:#1f3fcc;
+    --brand-soft:#e8eeff;
+    --good:#12b76a;
+    --good-soft:#e6f9f0;
+    --warn:#f79009;
+    --warn-soft:#fef3e2;
+    --bad:#f04438;
+    --bad-soft:#fdebea;
+    --gold:#b88a1d;
+    --gold-soft:#fdf4dc;
+    --radius:18px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif}
+  body{background:linear-gradient(135deg,#0e1320 0%,#1a2440 100%);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;gap:40px;flex-wrap:wrap}
+
+  .side-note{color:#aab4cf;max-width:280px;font-size:14px;line-height:1.6}
+  .side-note h1{color:#fff;font-size:22px;margin-bottom:10px}
+  .side-note .tag{display:inline-block;background:#2e5cff33;color:#9db4ff;border:1px solid #2e5cff66;border-radius:99px;padding:3px 10px;font-size:11px;font-weight:600;letter-spacing:.5px;margin-bottom:14px}
+  .side-note ul{margin:12px 0 0 18px}
+  .side-note li{margin-bottom:6px}
+
+  .phone{width:393px;height:780px;background:var(--paper-soft);border-radius:44px;border:10px solid #05080f;box-shadow:0 40px 80px rgba(0,0,0,.55);overflow:hidden;position:relative;display:flex;flex-direction:column}
+  .notch{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:110px;height:26px;background:#05080f;border-radius:14px;z-index:50}
+
+  .screen{flex:1;overflow-y:auto;padding:54px 18px 90px;display:none;scrollbar-width:none}
+  .screen::-webkit-scrollbar{display:none}
+  .screen.active{display:block}
+
+  /* ---------- shared ---------- */
+  .card{background:var(--paper);border-radius:var(--radius);padding:16px;margin-bottom:14px;box-shadow:0 1px 3px rgba(16,24,40,.07)}
+  .card h3{font-size:13px;color:var(--ink-faint);text-transform:uppercase;letter-spacing:.6px;margin-bottom:10px;font-weight:600}
+  .pill{display:inline-block;border-radius:99px;padding:3px 10px;font-size:11px;font-weight:700}
+  .pill.good{background:var(--good-soft);color:var(--good)}
+  .pill.warn{background:var(--warn-soft);color:#b45f06}
+  .pill.bad{background:var(--bad-soft);color:var(--bad)}
+  .pill.brand{background:var(--brand-soft);color:var(--brand)}
+  .btn{display:block;width:100%;border:none;border-radius:12px;padding:13px;font-size:14px;font-weight:700;cursor:pointer;text-align:center}
+  .btn.primary{background:var(--brand);color:#fff}
+  .btn.primary:active{background:var(--brand-dark)}
+  .btn.ghost{background:var(--brand-soft);color:var(--brand)}
+  .row{display:flex;align-items:center;gap:12px}
+  .grow{flex:1}
+  .muted{color:var(--ink-soft);font-size:13px;line-height:1.5}
+  .tiny{color:var(--ink-faint);font-size:11px}
+
+  /* ---------- header ---------- */
+  .hdr{padding:0 2px 14px}
+  .hdr .hello{font-size:13px;color:var(--ink-faint)}
+  .hdr .name{font-size:22px;font-weight:800;color:var(--ink)}
+  .hdr .addr{font-size:12px;color:var(--ink-soft);margin-top:2px}
+
+  /* ---------- score ring ---------- */
+  .ring-wrap{display:flex;align-items:center;gap:16px}
+  .ring{width:84px;height:84px;border-radius:50%;background:conic-gradient(var(--brand) 0deg 260deg,#e6e9f2 260deg 360deg);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+  .ring .hole{width:64px;height:64px;border-radius:50%;background:var(--paper);display:flex;flex-direction:column;align-items:center;justify-content:center}
+  .ring .num{font-size:20px;font-weight:800;color:var(--ink)}
+  .ring .lbl{font-size:9px;color:var(--ink-faint);text-transform:uppercase;letter-spacing:.5px}
+
+  /* ---------- alert ---------- */
+  .alert{background:var(--warn-soft);border:1px solid #f7900955;border-radius:var(--radius);padding:14px;margin-bottom:14px}
+  .alert .row{align-items:flex-start}
+  .alert .icon{font-size:20px}
+  .alert b{color:#93540a;font-size:14px}
+  .alert p{font-size:12.5px;color:#7a4d10;margin-top:3px;line-height:1.45}
+  .alert .btn{margin-top:10px;background:var(--warn);color:#fff;padding:9px}
+
+  /* ---------- list items ---------- */
+  .li{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid #eef1f6;cursor:pointer}
+  .li:last-child{border-bottom:none}
+  .li .ic{width:38px;height:38px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+  .li .t{font-size:14px;font-weight:600;color:var(--ink)}
+  .li .s{font-size:12px;color:var(--ink-faint);margin-top:1px}
+
+  /* ---------- clause flags ---------- */
+  .clause{border-left:4px solid;border-radius:0 12px 12px 0;background:var(--paper-soft);padding:11px 12px;margin-bottom:10px}
+  .clause.bad{border-color:var(--bad)}
+  .clause.warn{border-color:var(--warn)}
+  .clause.good{border-color:var(--good)}
+  .clause .ct{font-size:13px;font-weight:700;color:var(--ink)}
+  .clause .cb{font-size:12px;color:var(--ink-soft);margin-top:3px;line-height:1.45}
+  .clause .src{font-size:10.5px;color:var(--brand);margin-top:5px;font-weight:600}
+
+  /* ---------- timeline ---------- */
+  .tl{margin-top:6px}
+  .tl .ev{display:flex;gap:10px;padding-bottom:14px;position:relative}
+  .tl .ev::before{content:"";position:absolute;left:5px;top:16px;bottom:0;width:2px;background:#e6e9f2}
+  .tl .ev:last-child::before{display:none}
+  .tl .dot{width:12px;height:12px;border-radius:50%;background:var(--brand);margin-top:3px;flex-shrink:0}
+  .tl .dot.warn{background:var(--warn)}
+  .tl .dot.good{background:var(--good)}
+  .tl .et{font-size:13px;font-weight:600;color:var(--ink)}
+  .tl .ed{font-size:11px;color:var(--ink-faint)}
+  .tl .photo{display:inline-block;background:#dde3ee;border-radius:8px;padding:4px 8px;font-size:11px;color:var(--ink-soft);margin-top:4px}
+
+  /* ---------- chat ---------- */
+  #screen-chat{display:none;flex-direction:column;padding-bottom:0}
+  #screen-chat.active{display:flex}
+  .chat-log{flex:1;overflow-y:auto;padding-bottom:10px;scrollbar-width:none}
+  .chat-log::-webkit-scrollbar{display:none}
+  .msg{max-width:82%;border-radius:16px;padding:11px 13px;margin-bottom:10px;font-size:13.5px;line-height:1.5;white-space:pre-wrap}
+  .msg.user{background:var(--brand);color:#fff;margin-left:auto;border-bottom-right-radius:4px}
+  .msg.ai{background:var(--paper);color:var(--ink);border-bottom-left-radius:4px;box-shadow:0 1px 3px rgba(16,24,40,.07)}
+  .msg.ai .cite{display:block;margin-top:8px;font-size:11px;color:var(--brand);font-weight:600}
+  .msg.ai .act{display:inline-block;margin-top:8px;background:var(--brand-soft);color:var(--brand);font-weight:700;font-size:12px;border-radius:99px;padding:5px 12px;cursor:pointer}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;padding:8px 0}
+  .chip{background:var(--paper);border:1px solid #dde3ee;border-radius:99px;padding:7px 12px;font-size:12px;color:var(--brand);font-weight:600;cursor:pointer}
+  .chip:active{background:var(--brand-soft)}
+  .chat-input{display:flex;gap:8px;padding:10px 0 88px}
+  .chat-input input{flex:1;border:1px solid #dde3ee;border-radius:99px;padding:11px 16px;font-size:13.5px;outline:none;background:var(--paper)}
+  .chat-input button{width:44px;height:44px;border-radius:50%;border:none;background:var(--brand);color:#fff;font-size:17px;cursor:pointer;flex-shrink:0}
+  .typing{display:inline-flex;gap:4px;padding:13px 15px}
+  .typing i{width:7px;height:7px;border-radius:50%;background:#b9c2d6;animation:blink 1.2s infinite}
+  .typing i:nth-child(2){animation-delay:.2s}
+  .typing i:nth-child(3){animation-delay:.4s}
+  @keyframes blink{0%,80%,100%{opacity:.3}40%{opacity:1}}
+
+  /* ---------- rewards ---------- */
+  .points-hero{background:linear-gradient(135deg,#2e5cff,#7a3bff);border-radius:var(--radius);padding:20px;color:#fff;margin-bottom:14px}
+  .points-hero .big{font-size:34px;font-weight:800}
+  .points-hero .sub{font-size:12px;opacity:.85}
+  .perk{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #eef1f6}
+  .perk:last-child{border-bottom:none}
+  .perk .cost{font-size:12px;font-weight:800;color:var(--brand);background:var(--brand-soft);border-radius:99px;padding:4px 10px;white-space:nowrap}
+  .perk .cost.locked{color:var(--ink-faint);background:#eef1f6}
+  .wincard{background:linear-gradient(135deg,#0c8a52,#12b76a);border-radius:var(--radius);padding:18px;color:#fff;margin-bottom:14px}
+  .wincard .amt{font-size:28px;font-weight:800}
+  .wincard .lbl{font-size:12px;opacity:.9}
+
+  /* ---------- nav ---------- */
+  .nav{position:absolute;bottom:0;left:0;right:0;background:rgba(255,255,255,.96);backdrop-filter:blur(8px);border-top:1px solid #e6e9f2;display:flex;padding:8px 6px 20px;z-index:40}
+  .nav button{flex:1;background:none;border:none;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;color:var(--ink-faint);font-size:10px;font-weight:600}
+  .nav button .nic{font-size:21px;line-height:1}
+  .nav button.on{color:var(--brand)}
+
+  /* ---------- modal ---------- */
+  .modal-bg{position:absolute;inset:0;background:rgba(10,14,25,.55);z-index:60;display:none;align-items:flex-end}
+  .modal-bg.open{display:flex}
+  .modal{background:var(--paper);border-radius:24px 24px 0 0;width:100%;max-height:86%;overflow-y:auto;padding:22px 20px 34px;animation:up .25s ease}
+  @keyframes up{from{transform:translateY(40px);opacity:0}to{transform:translateY(0);opacity:1}}
+  .modal h2{font-size:17px;margin-bottom:4px}
+  .letter{background:var(--paper-soft);border:1px solid #e6e9f2;border-radius:12px;padding:14px;font-size:12px;line-height:1.65;color:var(--ink);margin:14px 0;white-space:pre-wrap;font-family:Georgia,serif}
+  .modal .close{position:sticky;top:0;float:right;border:none;background:#eef1f6;border-radius:50%;width:30px;height:30px;font-size:14px;cursor:pointer;color:var(--ink-soft)}
+
+  .toast{position:absolute;top:56px;left:50%;transform:translateX(-50%) translateY(-20px);background:var(--ink);color:#fff;font-size:12.5px;font-weight:600;border-radius:99px;padding:9px 18px;z-index:70;opacity:0;transition:all .3s;pointer-events:none;white-space:nowrap}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+
+<div class="side-note">
+  <div class="tag">INTERACTIVE PROTOTYPE</div>
+  <h1>Loigir<br><span style="font-weight:400;font-size:15px;color:#aab4cf">The tenant's AI property manager</span></h1>
+  <p>Everything is clickable mock data — no backend, no real AI. Try:</p>
+  <ul>
+    <li><b style="color:#fff">Home</b> — Deadline Guardian alert → contest the rent increase</li>
+    <li><b style="color:#fff">Lease</b> — Lease Decoder with flagged clauses</li>
+    <li><b style="color:#fff">Issues</b> — Evidence Vault timeline → generate a demand letter</li>
+    <li><b style="color:#fff">Ask AI</b> — tap a suggestion chip or type a question</li>
+    <li><b style="color:#fff">Rewards</b> — Renter Score, perks, money-recovered win card</li>
+  </ul>
+  <p style="margin-top:14px;font-size:12px">Demo persona: Camille, renting a 4½ in Montréal (Québec / TAL jurisdiction).</p>
+</div>
+
+<div class="phone">
+  <div class="notch"></div>
+  <div class="toast" id="toast"></div>
+
+  <!-- ============ HOME ============ -->
+  <div class="screen active" id="screen-home">
+    <div class="hdr">
+      <div class="hello">Good morning ☀️</div>
+      <div class="name">Camille</div>
+      <div class="addr">📍 4½ · 5212 Rue Saint-Denis, Montréal · Lease ends 30 June 2026</div>
+    </div>
+
+    <div class="alert">
+      <div class="row">
+        <div class="icon">⏰</div>
+        <div class="grow">
+          <b>Deadline Guardian · 12 days left</b>
+          <p>Your landlord proposed a <b>7.4% rent increase</b> ($1,450 → $1,557). You have until <b>22 June 2026</b> to refuse it in writing. In Québec, refusing does <u>not</u> end your lease — the landlord must apply to the TAL to justify the amount.</p>
+        </div>
+      </div>
+      <button class="btn" onclick="openModal('refusal')">Refuse the increase — draft my letter</button>
+    </div>
+
+    <div class="card">
+      <h3>Renter Score</h3>
+      <div class="ring-wrap">
+        <div class="ring"><div class="hole"><div class="num">720</div><div class="lbl">solid</div></div></div>
+        <div class="grow">
+          <div class="muted"><b style="color:var(--ink)">You're well protected.</b> Lease on file, 14-month on-time rent streak, move-in inspection done.</div>
+          <div class="tiny" style="margin-top:6px">+80 pts to unlock: 15% renter's insurance discount</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Rent tracker</h3>
+      <div class="row">
+        <div class="grow">
+          <div style="font-size:20px;font-weight:800">$1,450<span style="font-size:12px;color:var(--ink-faint);font-weight:600"> /month</span></div>
+          <div class="tiny">Next payment · 1 July</div>
+        </div>
+        <span class="pill good">✓ 14-month streak</span>
+      </div>
+      <button class="btn ghost" style="margin-top:12px" onclick="toast('Rent logged for June — +50 pts 🎉')">Log June rent paid</button>
+    </div>
+
+    <div class="card">
+      <h3>Open issues</h3>
+      <div class="li" onclick="go('issues')">
+        <div class="ic" style="background:var(--bad-soft)">💧</div>
+        <div class="grow"><div class="t">Bathroom ceiling leak</div><div class="s">Opened 14 days ago · landlord notified twice</div></div>
+        <span class="pill warn">Escalating</span>
+      </div>
+      <div class="li" onclick="go('issues')">
+        <div class="ic" style="background:var(--good-soft)">🔥</div>
+        <div class="grow"><div class="t">Heating below 21 °C</div><div class="s">Resolved in 6 days with AI demand letter</div></div>
+        <span class="pill good">Won ✓</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>This week's quest</h3>
+      <div class="row">
+        <div class="ic" style="background:var(--gold-soft);width:38px;height:38px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:18px">📚</div>
+        <div class="grow"><div style="font-size:14px;font-weight:600">Know your rights: lease renewals in Québec</div><div class="tiny">2-min lesson · +20 pts</div></div>
+        <button class="btn ghost" style="width:auto;padding:8px 14px;font-size:12px" onclick="toast('Lesson complete — +20 pts 📚')">Start</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ LEASE ============ -->
+  <div class="screen" id="screen-lease">
+    <div class="hdr"><div class="name">Lease Decoder</div><div class="addr">Lease 2025–2026 · uploaded 28 June 2025 · analyzed in 31 s</div></div>
+
+    <div class="card">
+      <div class="ring-wrap">
+        <div class="ring" style="background:conic-gradient(var(--warn) 0deg 245deg,#e6e9f2 245deg 360deg)"><div class="hole"><div class="num">68</div><div class="lbl">health</div></div></div>
+        <div class="grow muted"><b style="color:var(--ink)">2 clauses look unenforceable</b> under Québec law and 1 needs attention. Your core terms are standard.</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Flagged clauses</h3>
+      <div class="clause bad">
+        <div class="ct">🚫 Clause 14 — "No animals of any kind"</div>
+        <div class="cb">Blanket no-pet clauses are generally <b>unenforceable in Québec</b> unless the landlord proves serious prejudice. You cannot be evicted simply for having a cat.</div>
+        <div class="src">Source: C.c.Q. art. 1901 · TAL jurisprudence</div>
+      </div>
+      <div class="clause bad">
+        <div class="ct">🚫 Clause 22 — "$75 fee for late rent"</div>
+        <div class="cb">Fixed penalty fees for late rent are <b>abusive and void</b>. A landlord may only claim actual interest and proven damages.</div>
+        <div class="src">Source: C.c.Q. art. 1901</div>
+      </div>
+      <div class="clause warn">
+        <div class="ct">⚠️ Clause 9 — Repairs "at tenant's expense"</div>
+        <div class="cb">You're only responsible for <b>minor maintenance</b>. Major repairs (plumbing, heating, structure) remain the landlord's legal obligation regardless of this wording.</div>
+        <div class="src">Source: C.c.Q. art. 1864</div>
+      </div>
+      <div class="clause good">
+        <div class="ct">✓ Rent, deposit & renewal terms</div>
+        <div class="cb">No illegal deposit was charged (security deposits can't be required in Québec). Renewal and notice periods follow the standard rules.</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Key dates — watched by Deadline Guardian</h3>
+      <div class="li"><div class="ic" style="background:var(--warn-soft)">⏰</div><div class="grow"><div class="t">Refuse rent increase</div><div class="s">Deadline: 22 June 2026</div></div><span class="pill warn">12 days</span></div>
+      <div class="li"><div class="ic" style="background:var(--brand-soft)">📅</div><div class="grow"><div class="t">Lease auto-renews</div><div class="s">1 July 2026</div></div><span class="pill brand">33 days</span></div>
+      <div class="li"><div class="ic" style="background:var(--brand-soft)">📨</div><div class="grow"><div class="t">Non-renewal notice window (next year)</div><div class="s">3–6 months before lease end</div></div><span class="pill brand">tracked</span></div>
+    </div>
+    <button class="btn primary" onclick="toast('In the real app: upload any lease PDF or photos')">Upload a new lease</button>
+  </div>
+
+  <!-- ============ ISSUES ============ -->
+  <div class="screen" id="screen-issues">
+    <div class="hdr"><div class="name">Issues & Evidence Vault</div><div class="addr">Every entry is timestamped and exportable as a TAL-ready PDF</div></div>
+
+    <div class="card">
+      <div class="row" style="margin-bottom:6px">
+        <div class="ic" style="background:var(--bad-soft);width:38px;height:38px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:18px">💧</div>
+        <div class="grow"><div style="font-weight:700;font-size:15px">Bathroom ceiling leak</div><div class="tiny">Case #2026-014 · opened 27 May</div></div>
+        <span class="pill warn">Escalating</span>
+      </div>
+      <div class="tl">
+        <div class="ev"><div class="dot"></div><div><div class="et">Leak documented with photos</div><div class="ed">27 May · 8:12 AM</div><span class="photo">📷 IMG_4410</span> <span class="photo">📷 IMG_4411</span></div></div>
+        <div class="ev"><div class="dot"></div><div><div class="et">Landlord notified by text (auto-archived)</div><div class="ed">27 May · 8:40 AM</div></div></div>
+        <div class="ev"><div class="dot warn"></div><div><div class="et">Follow-up sent — no response in 7 days</div><div class="ed">3 June</div></div></div>
+        <div class="ev"><div class="dot warn"></div><div><div class="et">Water stain growing — re-documented</div><div class="ed">8 June · 7:55 PM</div><span class="photo">📷 IMG_4502</span> <span class="photo">🎥 VID_0231</span></div></div>
+        <div class="ev"><div class="dot" style="background:#cbd2e0"></div><div><div class="et" style="color:var(--ink-faint)">Recommended next step: formal demand letter (mise en demeure)</div><div class="ed">14 days without repair strengthens your case</div></div></div>
+      </div>
+      <button class="btn primary" onclick="openModal('demand')">Generate formal demand letter</button>
+      <button class="btn ghost" style="margin-top:8px" onclick="toast('Evidence bundle exported as PDF (mock) 📄')">Export evidence bundle (PDF)</button>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <div class="ic" style="background:var(--good-soft);width:38px;height:38px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:18px">🔥</div>
+        <div class="grow"><div style="font-weight:700;font-size:15px">Heating below 21 °C</div><div class="tiny">Case #2026-008 · resolved 19 Feb · won with 1 letter</div></div>
+        <span class="pill good">Won ✓</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Move-in inspection</h3>
+      <div class="row">
+        <div class="grow muted">Guided walkthrough completed 1 July 2025 · 38 photos · condition report on file</div>
+        <span class="pill good">✓ Done</span>
+      </div>
+    </div>
+    <button class="btn ghost" onclick="toast('In the real app: snap a photo, AI files & frames it')">＋ Document a new issue</button>
+  </div>
+
+  <!-- ============ CHAT ============ -->
+  <div class="screen" id="screen-chat">
+    <div class="hdr"><div class="name">Ask your housing manager</div><div class="addr">Answers cite Québec law · not legal advice · lawyer referral when needed</div></div>
+    <div class="chat-log" id="chatlog">
+      <div class="msg ai">Hi Camille 👋 I've read your lease, I'm tracking your rent-increase deadline (12 days left), and your leak case is ready to escalate. What do you want to know?</div>
+    </div>
+    <div class="chips" id="chips">
+      <div class="chip" onclick="ask(this.textContent)">Is a 7.4% rent increase legal?</div>
+      <div class="chip" onclick="ask(this.textContent)">Can my landlord evict me for my cat?</div>
+      <div class="chip" onclick="ask(this.textContent)">What if the leak still isn't fixed?</div>
+    </div>
+    <div class="chat-input">
+      <input id="chatbox" placeholder="Ask anything about your housing…" onkeydown="if(event.key==='Enter')ask(this.value)">
+      <button onclick="ask(document.getElementById('chatbox').value)">➤</button>
+    </div>
+  </div>
+
+  <!-- ============ REWARDS ============ -->
+  <div class="screen" id="screen-rewards">
+    <div class="hdr"><div class="name">Rewards</div><div class="addr">Points reward protection, never conflict</div></div>
+
+    <div class="points-hero">
+      <div class="sub">RENTER SCORE 720 · POINTS BALANCE</div>
+      <div class="big">2,340 pts</div>
+      <div class="sub" style="margin-top:6px">+50 every on-time rent log · streak ×14 🔥</div>
+    </div>
+
+    <div class="wincard">
+      <div class="lbl">MONEY RECOVERED WITH LOIGIR</div>
+      <div class="amt">$1,284</div>
+      <div class="lbl" style="margin-top:4px">Heating case rent reduction ($420) + illegal late fees refunded ($150) + last year's excess increase reversed ($714)</div>
+      <button class="btn" style="margin-top:12px;background:rgba(255,255,255,.18);color:#fff" onclick="toast('Anonymized win card ready to share 🏆')">Share my win (anonymized)</button>
+    </div>
+
+    <div class="card">
+      <h3>Unlock perks</h3>
+      <div class="perk"><div class="ic" style="background:var(--brand-soft);width:38px;height:38px;border-radius:11px;display:flex;align-items:center;justify-content:center">🛡️</div><div class="grow"><div class="t" style="font-size:14px;font-weight:600">15% off renter's insurance</div><div class="s tiny">Partner offer · needs score 800</div></div><span class="cost locked">score 800</span></div>
+      <div class="perk"><div class="ic" style="background:var(--brand-soft);width:38px;height:38px;border-radius:11px;display:flex;align-items:center;justify-content:center">📈</div><div class="grow"><div class="t" style="font-size:14px;font-weight:600">Report rent to credit bureau</div><div class="s tiny">Build credit history from rent</div></div><span class="cost">2,000 pts</span></div>
+      <div class="perk"><div class="ic" style="background:var(--brand-soft);width:38px;height:38px;border-radius:11px;display:flex;align-items:center;justify-content:center">🚚</div><div class="grow"><div class="t" style="font-size:14px;font-weight:600">$50 moving credit</div><div class="s tiny">Partner movers</div></div><span class="cost">1,500 pts</span></div>
+      <div class="perk"><div class="ic" style="background:var(--brand-soft);width:38px;height:38px;border-radius:11px;display:flex;align-items:center;justify-content:center">⭐</div><div class="grow"><div class="t" style="font-size:14px;font-weight:600">Verified Renter Profile</div><div class="s tiny">Share your payment record when applying — you control it</div></div><span class="cost">free</span></div>
+    </div>
+
+    <div class="card">
+      <h3>How you earn</h3>
+      <div class="muted">✓ Log rent on time <b>+50</b><br>✓ Complete an inspection <b>+200</b><br>✓ Document an issue properly <b>+30</b><br>✓ Finish a rights micro-lesson <b>+20</b><br>✓ Refer a fellow tenant <b>+100</b></div>
+      <div class="tiny" style="margin-top:8px">Filing disputes never earns points — good records do.</div>
+    </div>
+  </div>
+
+  <!-- ============ MODALS ============ -->
+  <div class="modal-bg" id="modal-bg" onclick="if(event.target===this)closeModal()">
+    <div class="modal">
+      <button class="close" onclick="closeModal()">✕</button>
+      <div id="modal-content"></div>
+    </div>
+  </div>
+
+  <!-- ============ NAV ============ -->
+  <div class="nav">
+    <button class="on" data-s="home" onclick="go('home')"><span class="nic">🏠</span>Home</button>
+    <button data-s="lease" onclick="go('lease')"><span class="nic">📄</span>Lease</button>
+    <button data-s="issues" onclick="go('issues')"><span class="nic">🗂️</span>Issues</button>
+    <button data-s="chat" onclick="go('chat')"><span class="nic">✨</span>Ask AI</button>
+    <button data-s="rewards" onclick="go('rewards')"><span class="nic">🎁</span>Rewards</button>
+  </div>
+</div>
+
+<script>
+function go(s){
+  document.querySelectorAll('.screen').forEach(e=>e.classList.remove('active'));
+  document.getElementById('screen-'+s).classList.add('active');
+  document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('on',b.dataset.s===s));
+}
+
+function toast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2200);
+}
+
+/* ---------- modals (mock generated letters) ---------- */
+const LETTERS={
+refusal:{
+ title:'Rent increase refusal — ready to send',
+ sub:'Drafted from your lease + Québec rules. Refusing keeps your lease; the landlord must apply to the TAL to justify the increase.',
+ body:`Montréal, 10 June 2026
+
+OBJECT: Refusal of proposed rent modification
+Dwelling: 5212 Rue Saint-Denis, Montréal
+
+Dear Mr. Tremblay,
+
+I acknowledge receipt of your notice dated 28 May 2026 proposing to increase the monthly rent from $1,450 to $1,557 as of 1 July 2026.
+
+In accordance with article 1945 of the Civil Code of Québec, I hereby inform you that I REFUSE the proposed modification and that I intend to remain in the dwelling under the current conditions.
+
+I remain open to discussing an adjustment consistent with the Tribunal administratif du logement's 2026 calculation guidelines.
+
+Sincerely,
+Camille Roy`},
+demand:{
+ title:'Formal demand letter (mise en demeure)',
+ sub:'Built from your evidence vault: 2 notifications, 14 days elapsed, 4 photos, 1 video — all referenced.',
+ body:`Montréal, 10 June 2026
+
+SENT BY REGISTERED MAIL
+OBJECT: Formal notice — urgent repair of water infiltration
+
+Dear Mr. Tremblay,
+
+On 27 May 2026 I notified you of a water leak in the bathroom ceiling of my dwelling, with photographs. A follow-up was sent on 3 June 2026. As of today, no repair has been undertaken and the damage is worsening (photos and video of 8 June on record).
+
+Under articles 1854 and 1864 of the Civil Code of Québec, you are required to maintain the dwelling in good habitable condition and to make all necessary repairs.
+
+I hereby give you formal notice to carry out the required repairs within TEN (10) DAYS of receipt of this letter. Failing this, I will file an application with the Tribunal administratif du logement seeking an order to repair, a rent reduction, and damages, without further notice or delay.
+
+Sincerely,
+Camille Roy
+Enclosures: photographic evidence log (5 items)`}
+};
+
+function openModal(key){
+  const L=LETTERS[key];
+  document.getElementById('modal-content').innerHTML=
+   `<h2>${L.title}</h2><p class="muted">${L.sub}</p><div class="letter">${L.body}</div>
+    <button class="btn primary" onclick="closeModal();toast('Letter saved to your case file ✉️')">Save & send by registered mail</button>
+    <button class="btn ghost" style="margin-top:8px" onclick="closeModal()">Edit with AI</button>
+    <p class="tiny" style="margin-top:12px;text-align:center">Document assistance, not legal advice. Need a lawyer? We'll refer you.</p>`;
+  document.getElementById('modal-bg').classList.add('open');
+}
+function closeModal(){document.getElementById('modal-bg').classList.remove('open')}
+
+/* ---------- scripted chat ---------- */
+const ANSWERS=[
+ {k:['increase','7.4','augmentation','rent'],a:`A 7.4% increase is well above the TAL's 2026 guideline for your building type (heated by tenant, no major work declared): roughly 2.3%.\n\nYou don't have to accept it. If you refuse in writing before 22 June, your lease continues and the burden shifts to your landlord to justify the amount before the tribunal.`,cite:'📖 C.c.Q. art. 1945 · TAL 2026 guidelines',act:{t:'Draft my refusal letter',f:()=>openModal('refusal')}},
+ {k:['cat','pet','animal','evict'],a:`No — your lease's blanket no-pet clause (clause 14) is generally unenforceable in Québec. To evict you, your landlord would have to prove your cat causes serious prejudice (damage, allergies of other tenants, noise). A cat quietly living in your unit doesn't meet that bar.\n\nKeep being a great tenant and keep records; you're on solid ground.`,cite:'📖 C.c.Q. art. 1901 · TAL jurisprudence',act:null},
+ {k:['leak','fixed','repair','water'],a:`Your leak case is at day 14 with two ignored notifications — that's enough to escalate. Next step: a formal demand letter (mise en demeure) by registered mail giving 10 days.\n\nIf he still doesn't act, I'll assemble your evidence vault into a TAL application seeking a repair order, rent reduction, and damages. Your file is already strong: timestamped photos, video, and the full message history.`,cite:'📖 C.c.Q. art. 1854, 1864',act:{t:'Generate the demand letter',f:()=>openModal('demand')}},
+];
+const FALLBACK={a:`Good question. In the full product I'd answer from the lawyer-reviewed Québec knowledge base, citing the exact rule, and tie it to your lease and case files.\n\nIn this prototype, try one of the suggested questions below 👇`,cite:null,act:null};
+
+function ask(q){
+  q=(q||'').trim();if(!q)return;
+  const log=document.getElementById('chatlog');
+  document.getElementById('chatbox').value='';
+  log.insertAdjacentHTML('beforeend',`<div class="msg user"></div>`);
+  log.lastElementChild.textContent=q;
+  log.insertAdjacentHTML('beforeend',`<div class="msg ai typing" id="ty"><i></i><i></i><i></i></div>`);
+  log.scrollTop=log.scrollHeight;
+  const ql=q.toLowerCase();
+  const m=ANSWERS.find(x=>x.k.some(k=>ql.includes(k)))||FALLBACK;
+  setTimeout(()=>{
+    document.getElementById('ty').remove();
+    const d=document.createElement('div');d.className='msg ai';d.textContent=m.a;
+    if(m.cite){const c=document.createElement('span');c.className='cite';c.textContent=m.cite;d.appendChild(c)}
+    if(m.act){const b=document.createElement('span');b.className='act';b.textContent=m.act.t+' →';b.onclick=m.act.f;d.appendChild(b)}
+    log.appendChild(d);log.scrollTop=log.scrollHeight;
+  },1100);
+}
+</script>
+</body>
+</html>
